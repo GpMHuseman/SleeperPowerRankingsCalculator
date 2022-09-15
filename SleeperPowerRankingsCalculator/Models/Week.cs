@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace SleeperPowerRankings.Models
+namespace SleeperPowerRankingsCalculator.Models
 {
     internal class Week
     {

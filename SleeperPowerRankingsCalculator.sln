@@ -3,7 +3,7 @@ Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.1.32421.90
 MinimumVisualStudioVersion = 10.0.40219.1
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SleeperPowerRankingsCalculator", "SleeperPowerRankings\SleeperPowerRankingsCalculator.csproj", "{893A1722-4053-424E-AB51-A4AA5B477B2F}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SleeperPowerRankingsCalculator", "SleeperPowerRankingsCalculator\SleeperPowerRankingsCalculator.csproj", "{893A1722-4053-424E-AB51-A4AA5B477B2F}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

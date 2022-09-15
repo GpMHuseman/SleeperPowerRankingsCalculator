@@ -3,10 +3,10 @@ using OpenQA.Selenium;
 using OpenQA.Selenium.Chrome;
 using OpenQA.Selenium.Interactions;
 using OpenQA.Selenium.Support.UI;
-using SleeperPowerRankings.Models;
+using SleeperPowerRankingsCalculator.Models;
 using System.Collections.ObjectModel;
 
-namespace SleeperPowerRankings;
+namespace SleeperPowerRankingsCalculator;
 
 class Program
 {
