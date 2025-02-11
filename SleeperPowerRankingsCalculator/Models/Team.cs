@@ -1,9 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-
+﻿
 namespace SleeperPowerRankingsCalculator.Models
 {
     internal class Team
@@ -34,10 +29,16 @@ namespace SleeperPowerRankingsCalculator.Models
         internal Team(string name)
         {
             Name = name;
+            OwnerId = "EmptyOwner";
+            ProjectedAverages = new[] { 0.0 };
         }
 
         internal Team()
-        { }
+        {
+            Name = "EmptyName";
+            OwnerId = "EmptyOwner";
+            ProjectedAverages = new[] { 0.0 };
+        }
 
         internal int RosterId { get; set; }
 
