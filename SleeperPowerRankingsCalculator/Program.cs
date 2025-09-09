@@ -56,12 +56,35 @@ public class Program
                 {
                     team.Weeks.Add(new Week() { WeekNumber = i, RosterId = team.RosterId });
                 }
+                //We don't have each teams schedule set up yet, so if we try to find a future opponent, they might not have that week created yet.
+                //will loop through it again after everyone's weeks have been set up.
+
+                //var tempWeek = team.Weeks.First(w => w.WeekNumber == i);
+
+                //var opponent = teams.First(t => t.RosterId != team.RosterId).Weeks.First(w => w.WeekNumber == tempWeek.WeekNumber).RosterId;
+                //team.Weeks.First(w => w.WeekNumber == i).OpponentId = opponent;
+            }
+        }
+
+        foreach (var team in teams)
+        {
+            // Get each teams opponent to project against.
+            for (var i = currentWeek + 1; i < lastRegularSeasonWeek; i++)
+            {
+                if (!team.Weeks.Any(w => w.WeekNumber == i))
+                {
+                    team.Weeks.Add(new Week() { WeekNumber = i, RosterId = team.RosterId });
+                }
                 var tempWeek = team.Weeks.First(w => w.WeekNumber == i);
 
                 var opponent = teams.First(t => t.RosterId != team.RosterId).Weeks.First(w => w.WeekNumber == tempWeek.WeekNumber).RosterId;
                 team.Weeks.First(w => w.WeekNumber == i).OpponentId = opponent;
             }
         }
+    }
+
+    public static void Main(string[] args)
+    {
     }
 
 }
