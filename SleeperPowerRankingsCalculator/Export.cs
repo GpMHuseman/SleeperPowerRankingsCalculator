@@ -1,4 +1,5 @@
-﻿using OfficeOpenXml;
+﻿using Microsoft.VisualBasic;
+using OfficeOpenXml;
 using SleeperPowerRankingsCalculator.Models;
 
 namespace SleeperPowerRankingsCalculator
@@ -8,9 +9,21 @@ namespace SleeperPowerRankingsCalculator
         internal static string ExportToExcel(List<Team> teams, int currentWeek)
         {
             ExcelPackage.LicenseContext = LicenseContext.NonCommercial;
+                var startYear = DateAndTime.Now.Year;
+                var endYear = DateAndTime.Now.Year;
+
+                if (DateTime.Now.Month > 5)
+                {
+                    endYear++;
+                }
+                else
+                {
+                   startYear--;
+                }
             using (ExcelPackage excelPackage = new ExcelPackage())
             {
-                excelPackage.Workbook.Properties.Title = "2024-2025 Power Rankings";
+
+                excelPackage.Workbook.Properties.Title = $"{startYear}-{endYear} Power Rankings";
 
                 ExcelWorksheet MainSheet = excelPackage.Workbook.Worksheets.Add("Main");
 
@@ -101,12 +114,13 @@ namespace SleeperPowerRankingsCalculator
 
                 MainSheet.Cells.AutoFitColumns();
 
-                var filePath = @"F:\Users\mikeh\Desktop\Automated Power Rankings\2024-2025\Week " + currentWeek + " 2024-25 Power Rankings-" + DateTime.Now.Millisecond + ".xlsx";
+                var filePath = @"F:\Users\mikeh\Desktop\Automated Power Rankings\"+startYear+"-"+endYear+"\\Week " + currentWeek + " "+startYear+"-"+endYear+" Power Rankings-" + DateTime.Now.Millisecond + ".xlsx";
+                Directory.CreateDirectory(Path.GetDirectoryName(filePath));
                 FileInfo fileInfo = new FileInfo(filePath);
                 excelPackage.SaveAs(fileInfo);
             }
             Console.WriteLine("Finished");
-            return "Finished: \r\n File written to: F:\\Users\\mikeh\\Desktop\\Automated Power Rankings\\2024-2025\\ Week " + currentWeek + " 2024-25 Power Rankings-" + DateTime.Now.Millisecond + ".xlsx";
+            return "Finished: \r\n File written to: F:\\Users\\mikeh\\Desktop\\Automated Power Rankings\\"+startYear+" - "+endYear+"\\Week " + currentWeek + " "+startYear+" - "+endYear+" Power Rankings-" + DateTime.Now.Millisecond + ".xlsx";
         }
     }
 }
