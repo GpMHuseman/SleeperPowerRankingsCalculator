@@ -83,7 +83,9 @@ namespace SleeperPowerRankingsCalculator
 
                 MainSheet.Cells["AJ1"].Value = "Playoff Chances";
 
-                var excelColumnArray = new string[] { "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "AA", "AB", "AC", "AD", "AE", "AF", "AG", "AH", "AI", "AJ", "AK" };
+                MainSheet.Cells["AK1"].Value = "Projected Record";
+
+                var excelColumnArray = new string[] { "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z", "AA", "AB", "AC", "AD", "AE", "AF", "AG", "AH", "AI", "AJ", "AK", "AL" };
 
                 for (int i = 0; i < teams.Count; i++)
                 {
@@ -110,6 +112,8 @@ namespace SleeperPowerRankingsCalculator
                     MainSheet.Cells["AI" + t].Value = $"{wins}-{losses}";
 
                     MainSheet.Cells["AJ" + t].Value = $"{Math.Round(teams.ToArray()[i].ProjectedPlayoffOdds, 3)}%";
+
+                    MainSheet.Cells["AK" + t].Value = $"{teams.ToArray()[i].AverageProjectedWins}-{14 - teams.ToArray()[i].AverageProjectedLosses}";
                 }
 
                 MainSheet.Cells.AutoFitColumns();

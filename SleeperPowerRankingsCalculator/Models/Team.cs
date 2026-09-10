@@ -64,7 +64,15 @@ namespace SleeperPowerRankingsCalculator.Models
 
         internal int ProjectedWins { get; set; }
 
+        internal double AverageProjectedWins { get; set; }
+
+        internal int TotalProjectedWins { get; set; }
+
         internal int ProjectedLosses { get; set; }
+
+        internal double AverageProjectedLosses { get; set; }
+
+        internal int TotalProjectedLosses { get; set; }
 
         internal int ProjectedPlayoffAppearances { get; set; }
 

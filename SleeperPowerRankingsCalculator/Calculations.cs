@@ -41,6 +41,9 @@ namespace SleeperPowerRankingsCalculator
                 var appearances = team.ProjectedPlayoffAppearances;
                 double odds = Convert.ToDouble(appearances) / Convert.ToDouble(totalIterations) * 100;
                 team.ProjectedPlayoffOdds = odds;
+
+                team.AverageProjectedWins = Math.Round(team.TotalProjectedWins / Convert.ToDouble(totalIterations),1);
+                team.AverageProjectedLosses = Math.Round(team.TotalProjectedLosses / Convert.ToDouble(totalIterations),1);
             }
         }
 
@@ -115,6 +118,12 @@ namespace SleeperPowerRankingsCalculator
                 foreach (var playoffTeam in playoffTeams)
                 {
                     teams.First(t => t.RosterId == playoffTeam.RosterId).ProjectedPlayoffAppearances++;
+                }
+
+                foreach (var team in teamIteration.Teams)
+                {
+                    team.TotalProjectedWins += team.ProjectedWins;
+                    team.TotalProjectedLosses += team.ProjectedLosses;
                 }
             }
         }
