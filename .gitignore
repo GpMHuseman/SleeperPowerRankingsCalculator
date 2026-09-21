@@ -361,3 +361,5 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+# Local league configuration (contains your Sleeper league ID, not for sharing)
+league.local.json

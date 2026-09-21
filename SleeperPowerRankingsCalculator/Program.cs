@@ -1,90 +1,245 @@
-﻿using SleeperPowerRankingsCalculator.Models;
-using SleeperPowerRankingsCalculator.ApiCalls;
+using System.Diagnostics;
+using SleeperPowerRankings.Analysis;
+using SleeperPowerRankings.Cli;
+using SleeperPowerRankings.Domain;
+using SleeperPowerRankings.History;
+using SleeperPowerRankings.Reporting;
+using SleeperPowerRankings.Simulation;
+using SleeperPowerRankings.Sleeper;
 
-namespace SleeperPowerRankingsCalculator;
+namespace SleeperPowerRankings;
 
-public class Program
+internal static class Program
 {
-
-    public static async Task<string> RunApi(string[] args)
+    private static async Task<int> Main()
     {
-        // Week matchups api: https://api.sleeper.com/v1/league/<league_id>/matchups/<week>
-        var teams = new List<Team>();
-        var leagueId = args[2];
-        var currentWeek = Convert.ToInt32(args[3]);
-        int weekCounter = 1;
-        HttpClient client = new HttpClient();
-        await TeamApi.GetTeamInformation(teams, leagueId, currentWeek, client);
+        Console.OutputEncoding = System.Text.Encoding.UTF8;
 
-        await UserApi.GetUserInformation(teams, leagueId, client);
-        weekCounter = await MatchupApi.GetWeeklyScoreInformation(teams, leagueId, currentWeek, weekCounter, client);
-        foreach (var team in teams)
+        using var cancellation = new CancellationTokenSource();
+        Console.CancelKeyPress += (_, e) =>
         {
-            double teamStarterScore = 0.0;
-            double teamBenchScore = 0.0;
-            foreach (var teamWeek in team.Weeks)
-            {
-                //Set points scored for that week
-                if (teamWeek.WeekNumber <= currentWeek)
-                {
-                    teamStarterScore += teamWeek.StartersScore;
-                    teamBenchScore += teamWeek.BenchScore;
-                }
-            }
-            //Update team's season averages
-            team.AverageStarterScore = teamStarterScore / currentWeek;
-            team.AverageBenchScore = teamBenchScore / currentWeek;
+            e.Cancel = true;
+            cancellation.Cancel();
+        };
 
-            team.PowerRankingScore = Calculations.CalculatePowerScore(team.AverageStarterScore, team.AverageBenchScore, team.Wins);
+        try
+        {
+            await RunAsync(cancellation.Token);
+            return 0;
         }
-        var lastRegularSeasonWeek = 14;
-        SetUpFutureOpponentSchedule(teams, currentWeek, lastRegularSeasonWeek);
-        Calculations.CalculatePlayoffOdds(teams, currentWeek, lastRegularSeasonWeek);
-
-        var save = new Save();
-        return save.ExportToExcel(teams, currentWeek);
-    }
-
-    private static void SetUpFutureOpponentSchedule(List<Team> teams, int currentWeek, int lastRegularSeasonWeek)
-    {
-        foreach (var team in teams)
+        catch (OperationCanceledException)
         {
-            // Get each teams opponent to project against.
-            for (var i = currentWeek + 1; i < lastRegularSeasonWeek; i++)
-            {
-                if (!team.Weeks.Any(w => w.WeekNumber == i))
-                {
-                    team.Weeks.Add(new Week() { WeekNumber = i, RosterId = team.RosterId });
-                }
-                //We don't have each teams schedule set up yet, so if we try to find a future opponent, they might not have that week created yet.
-                //will loop through it again after everyone's weeks have been set up.
-
-                //var tempWeek = team.Weeks.First(w => w.WeekNumber == i);
-
-                //var opponent = teams.First(t => t.RosterId != team.RosterId).Weeks.First(w => w.WeekNumber == tempWeek.WeekNumber).RosterId;
-                //team.Weeks.First(w => w.WeekNumber == i).OpponentId = opponent;
-            }
+            Console.WriteLine();
+            Console.WriteLine(Ansi.Style("Cancelled.", Ansi.Yellow));
+            return 130;
         }
-
-        foreach (var team in teams)
+        catch (SleeperApiException ex)
         {
-            // Get each teams opponent to project against.
-            for (var i = currentWeek + 1; i < lastRegularSeasonWeek; i++)
-            {
-                if (!team.Weeks.Any(w => w.WeekNumber == i))
-                {
-                    team.Weeks.Add(new Week() { WeekNumber = i, RosterId = team.RosterId });
-                }
-                var tempWeek = team.Weeks.First(w => w.WeekNumber == i);
-
-                var opponent = teams.First(t => t.RosterId != team.RosterId).Weeks.First(w => w.WeekNumber == tempWeek.WeekNumber).RosterId;
-                team.Weeks.First(w => w.WeekNumber == i).OpponentId = opponent;
-            }
+            WriteError(ex.Message);
+            return 1;
+        }
+        catch (Exception ex)
+        {
+            WriteError($"Unexpected error: {ex.Message}");
+            return 1;
         }
     }
 
-    public static void Main(string[] args)
+    private static async Task RunAsync(CancellationToken ct)
     {
+        WriteBanner();
+
+        var settings = UserSettings.Load();
+
+        // A local league.local.json, when present, is the authoritative default;
+        // otherwise fall back to whatever was answered last time.
+        var local = LocalDefaults.Load();
+
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        var client = new SleeperClient(http);
+        var loader = new LeagueLoader(client);
+
+        var leagueId = Prompt.Text("Sleeper league ID", local.LeagueId ?? settings.LastLeagueId);
+
+        // Read the league first so the week prompt can be bounded by the real season length.
+        var league = await Step(
+            "Reading league settings",
+            () => loader.LoadSettingsAsync(leagueId, requestedWeek: null, ct));
+
+        Console.WriteLine();
+        Console.WriteLine(Ansi.Style(
+            $"  {league.Name} — {league.SeasonLabel}, {league.TeamCount} teams, "
+            + $"regular season through week {league.LastRegularSeasonWeek}",
+            Ansi.Dim));
+
+        if (league.CompletedWeeks == 0)
+        {
+            Console.WriteLine();
+            Console.WriteLine(Ansi.Style(
+                "  No games have been finalised yet this season.",
+                Ansi.Yellow,
+                Ansi.Bold));
+            Console.WriteLine(Ansi.Style(
+                "  Any points showing now are from a week still in progress, so there is\n"
+                + "  nothing to rank yet. Come back once week 1 is complete.",
+                Ansi.Yellow));
+            Console.WriteLine();
+
+            if (!Prompt.Confirm("Continue anyway?", defaultValue: false))
+            {
+                return;
+            }
+        }
+
+        Console.WriteLine();
+
+        var week = Prompt.Integer(
+            "Most recent completed week",
+            min: 1,
+            max: league.LastRegularSeasonWeek,
+            defaultValue: Math.Max(league.CompletedWeeks, 1));
+
+        if (week > league.CompletedWeeks && league.CompletedWeeks > 0)
+        {
+            Console.WriteLine(Ansi.Style(
+                $"  Only {league.CompletedWeeks} week(s) are final; weeks after that are ignored.",
+                Ansi.Yellow));
+        }
+
+        league = league with { CurrentWeek = week };
+
+        var outputRoot = Prompt.Text(
+            "Output folder",
+            local.OutputDirectory ?? settings.OutputDirectory ?? UserSettings.DefaultOutputDirectory);
+
+        Console.WriteLine();
+
+        var remainingWeeks = league.LastRegularSeasonWeek - league.CurrentWeek;
+        const int iterations = SeasonSimulator.DefaultIterations;
+
+        var report = await Step(
+            remainingWeeks > 0
+                ? $"Ranking the league and simulating {iterations:N0} seasons"
+                : "Ranking the league",
+            () => RankingsPipeline.BuildAsync(loader, league, iterations, ct));
+
+        var history = await Step(
+            "Reading previous seasons",
+            () => HistoryService.LoadAsync(client, league.LeagueId, league.CurrentWeek, ct));
+
+        report = report with { History = history };
+
+        ConsoleReport.Write(report);
+        WriteHistorySummary(history);
+
+        var written = Step("Writing reports", () => ReportWriter.WriteAll(report, outputRoot));
+
+        Console.WriteLine();
+        Console.WriteLine(Ansi.Style("Saved:", Ansi.Bold));
+        Console.WriteLine($"  {written.ExcelPath}");
+        Console.WriteLine($"  {written.HtmlPath}");
+        Console.WriteLine();
+
+        (settings with { LastLeagueId = leagueId, OutputDirectory = outputRoot }).Save();
+
+        if (Prompt.Confirm("Open the web report now?", defaultValue: true))
+        {
+            OpenInBrowser(written.HtmlPath);
+        }
     }
 
+    /// <summary>A short read on what previous seasons show.</summary>
+    private static void WriteHistorySummary(History.HistoryInsights? history)
+    {
+        if (history is not { SeasonsAnalyzed: > 0 })
+        {
+            return;
+        }
+
+        Console.WriteLine();
+        Console.WriteLine(Ansi.Style(
+            $"History  {history.SeasonsAnalyzed} finished seasons ({history.SeasonRange}), "
+            + $"{history.TeamSeasons} team-seasons",
+            Ansi.Bold));
+
+        if (history.WinsThatAlwaysQualify is { } wins)
+        {
+            Console.WriteLine(Ansi.Style(
+                $"  {wins} wins has always qualified; {history.MostWinsEverOut} wins has still missed out.",
+                Ansi.Dim));
+        }
+
+        if (history.PowerCalibration is { } calibration)
+        {
+            Console.WriteLine(Ansi.Style(
+                $"  Power scores rated against {calibration.Observations:N0} team-weeks "
+                + $"from {calibration.Seasons} finished seasons.",
+                Ansi.Dim));
+        }
+    }
+
+    private static void WriteBanner()
+    {
+        Console.WriteLine();
+        Console.WriteLine(Ansi.Style("  Sleeper Power Rankings", Ansi.Bold, Ansi.Cyan));
+        Console.WriteLine(Ansi.Style("  Fantasy football power rankings and playoff odds", Ansi.Dim));
+        Console.WriteLine();
+    }
+
+    /// <summary>Runs an async step, showing a spinner-free status line that resolves to a tick.</summary>
+    private static async Task<T> Step<T>(string label, Func<Task<T>> work)
+    {
+        Console.Write($"  {label}… ");
+        var stopwatch = Stopwatch.StartNew();
+
+        try
+        {
+            var result = await work();
+            Console.WriteLine(Ansi.Style($"done ({stopwatch.ElapsedMilliseconds:N0} ms)", Ansi.Green));
+            return result;
+        }
+        catch
+        {
+            Console.WriteLine(Ansi.Style("failed", Ansi.Red));
+            throw;
+        }
+    }
+
+    private static T Step<T>(string label, Func<T> work)
+    {
+        Console.Write($"  {label}… ");
+        var stopwatch = Stopwatch.StartNew();
+
+        try
+        {
+            var result = work();
+            Console.WriteLine(Ansi.Style($"done ({stopwatch.ElapsedMilliseconds:N0} ms)", Ansi.Green));
+            return result;
+        }
+        catch
+        {
+            Console.WriteLine(Ansi.Style("failed", Ansi.Red));
+            throw;
+        }
+    }
+
+    private static void OpenInBrowser(string path)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            // Opening a browser is a nicety; the file is already written either way.
+            WriteError($"Could not open the report automatically: {ex.Message}");
+        }
+    }
+
+    private static void WriteError(string message)
+    {
+        Console.WriteLine();
+        Console.Error.WriteLine(Ansi.Style($"  {message}", Ansi.Red, Ansi.Bold));
+        Console.WriteLine();
+    }
 }
