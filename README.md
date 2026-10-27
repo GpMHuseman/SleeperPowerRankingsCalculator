@@ -6,8 +6,26 @@ an Excel workbook and a shareable HTML report.
 
 ## Running it
 
+There are two front ends over the same library: a desktop app and a console app.
+
+**Desktop app.** Build it once and it lands on your desktop:
+
 ```bash
-dotnet run --project SleeperPowerRankingsCalculator
+powershell -ExecutionPolicy Bypass -File ..\SleeperPowerRankingsCalculatorApp\install.ps1
+```
+
+That publishes a single self-contained executable, installs it to
+`%LOCALAPPDATA%\Programs\Sleeper Power Rankings`, and puts a shortcut on the desktop. It
+needs nothing installed to run — the .NET runtime is inside the executable — so the same
+file works on a machine with no .NET at all. Pass `-Uninstall` to remove both.
+
+It installs outside the repository on purpose, so the shortcut survives a clean or a
+rebuild. Re-run the script to update it after a change.
+
+**Console app.** Better output, and easier to script:
+
+```bash
+dotnet run --project SleeperPowerRankings.Console
 ```
 
 It asks for three things, each remembering your last answer:
@@ -215,7 +233,7 @@ dotnet test
 for the workbook; everything else is base class library.
 
 ```
-SleeperPowerRankingsCalculator/
+SleeperPowerRankingsCalculator/   class library, the whole calculator
   Sleeper/      Typed client and DTOs for the Sleeper API
   Domain/       Team, Week, LeagueSettings, and the loader that builds them
   Analysis/     Averages, power score, lineup efficiency, all-play records
@@ -223,4 +241,10 @@ SleeperPowerRankingsCalculator/
   History/      Previous seasons from Sleeper, and the analytics over them
   Reporting/    Console, Excel and HTML output
   Cli/          Prompts and remembered settings
+
+SleeperPowerRankings.Console/    console front end (Program.cs)
+SleeperPowerRankings.Tests/      tests over the library
 ```
+
+The desktop app lives in a separate repository, `SleeperPowerRankingsCalculatorApp`, and
+references the library by project path.
